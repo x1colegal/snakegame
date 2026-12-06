@@ -859,6 +859,7 @@ def server_tick():
         reward = victim_scores.get(victim_id, 0)
 
         killer["score"] += reward
+        killer["body"].extend([killer["body"][-1][:] for _ in range(len(victim["body"]))])
 
         print(
             "[KILL]",
