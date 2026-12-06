@@ -250,7 +250,10 @@ def valid_spawn_body(
     return body
 
 
-def find_spawn():
+def find_spawn(prefer_dense=False):
+    best_spawn = None
+    best_score = -1
+    valid_count = 0
 
     occupied = occupied_cells()
 
@@ -294,11 +297,22 @@ def find_spawn():
         ):
             continue
 
-        return (
-            body,
-            dx,
-            dy
-        )
+        if not prefer_dense:
+            return (body, dx, dy)
+
+        score = sum(3 for s in all_snakes().values() if s["alive"] and abs(s["body"][0][0] - x) + abs(s["body"][0][1] - y) <= 20)
+        score += sum(1 for px, py in pellets if abs(px - x) + abs(py - y) <= 20)
+
+        if score > best_score:
+            best_score = score
+            best_spawn = (body, dx, dy)
+
+        valid_count += 1
+        if valid_count >= 100:
+            break
+
+    if best_spawn is not None:
+        return best_spawn
 
     # fallback
     return (
@@ -320,7 +334,7 @@ def new_snake(
     is_bot
 ):
 
-    body, dx, dy = find_spawn()
+    body, dx, dy = find_spawn(prefer_dense=not is_bot)
 
     return {
         "id":
@@ -368,7 +382,7 @@ def respawn_snake(
     snake
 ):
 
-    body, dx, dy = find_spawn()
+    body, dx, dy = find_spawn(prefer_dense=not snake["bot"])
 
     snake["body"] = body
 
