@@ -45,6 +45,7 @@ bots = {}
 pellets = {}
 
 tick_number = 0
+state_cache = None
 
 
 SNAKE_COLORS = [
@@ -485,7 +486,7 @@ def choose_bot_direction(
     nearest_pellet = None
     nearest_pellet_distance = None
 
-    for pellet in pellets.values():
+    for pellet in (() if target is not None else pellets.values()):
 
         distance = (
             abs(pellet["x"] - head_x) +
@@ -593,7 +594,7 @@ def choose_bot_direction(
 
 def server_tick():
 
-    global tick_number
+    global tick_number, state_cache
 
     tick_number += 1
 
@@ -916,6 +917,7 @@ def server_tick():
             respawn_snake(bot)
 
     refill_pellets()
+    state_cache = make_state_protocol("")
 
 
 # ============================================================
@@ -2119,7 +2121,6 @@ async function getState() {
     }
 
 
-    measuredRTT = Math.round(performance.now() - rttStart);
     const rawState =
       await response.arrayBuffer();
 
@@ -2134,6 +2135,7 @@ async function getState() {
       parseSnakeProtocolState(
         stateText
       );
+    measuredRTT = Math.round(performance.now() - rttStart);
 
 
     connectionElement.textContent =
@@ -2929,6 +2931,7 @@ function draw() {
 
       const part =
         snake.body[index];
+      if (index > 0 && part[0] === snake.body[index - 1][0] && part[1] === snake.body[index - 1][1]) continue;
 
 
       const x =
@@ -3306,7 +3309,7 @@ async function start() {
 
   setInterval(
     getState,
-    80
+    100
   );
 }
 
@@ -3367,7 +3370,7 @@ async function startGame() {
 
     setInterval(
       getState,
-      80
+      100
     );
   }
 
@@ -3945,9 +3948,7 @@ async def app(
                 return
 
 
-            response = make_state_protocol(
-                session_id
-            )
+            response = state_cache.replace("\r\nyou=\r\n", "\r\nyou=" + snake_escape(session_id) + "\r\n", 1) if state_cache is not None else make_state_protocol(session_id)
 
 
         await send_snake_protocol(
@@ -4074,6 +4075,8 @@ async def game_loop():
         )
 
 
+        if elapsed > TICK_INTERVAL:
+            print(f"[SLOW TICK] {elapsed * 1000:.1f}ms tick={tick_number} segments={sum(len(s["body"]) for s in all_snakes().values())}", flush=True)
         await asyncio.sleep(
             max(
                 0,
